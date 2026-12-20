@@ -22,20 +22,19 @@ state.setdefault("page", 1)
 page = state.page
 subjects = ["Русский язык", "Профильная математика", "Информатика", "Физика",
                 "Обществознание", "История", "Иностранный язык", "География"]
-# У каждого экрана свои поля. Сохраняем значения скрытых виджетов.
-for name in list(state):
-    if name.startswith("answer_"):
-        owner = 3
-        if name.startswith("answer_like"):
-            owner = 1
-        elif name.startswith("answer_plan") or name == "answer_text":
-            owner = 2
-        elif name in ("answer_city", "answer_categories", "answer_mode", "answer_limit"):
-            owner = 4
-        elif name.startswith("answer_weight"):
-            owner = 5
-        if page != owner:
-            state[name] = state[name]
+# Streamlit удаляет виджеты скрытого шага. Ответы храним отдельно в сессии.
+state.setdefault("answers", {})
+
+
+def remember(key):
+    state.answers[key] = state[key]
+
+
+def field(key):
+    # Восстанавливаем даже снятые галочки, пустые списки и нулевые баллы.
+    if key not in state and key in state.answers:
+        state[key] = state.answers[key]
+    return dict(key=key, on_change=remember, args=(key,))
 
 
 def go(page):
@@ -55,7 +54,7 @@ def tiles(prefix, choices):
     columns = st.columns(2)
     selected = []
     for i, (icon, label) in enumerate(choices):
-        if columns[i % 2].checkbox(f"{icon}   **{label}**", key=f"answer_{prefix}{i}"):
+        if columns[i % 2].checkbox(f"{icon}   **{label}**", width="stretch", **field(f"answer_{prefix}{i}")):
             selected.append(label)
     return selected
 
@@ -81,7 +80,7 @@ if page == 2:
         ("🚀", "Запустить своё дело"), ("📈", "Составить финансовый план"),
         ("🎯", "Продвигать бренд"), ("🗓️", "Организовать работу команды")])
     extra = st.text_area("Что ещё тебе интересно? Можно своими словами",
-                         placeholder="Например, хочу делать сайты для музыкантов", key="answer_text")
+                         placeholder="Например, хочу делать сайты для музыкантов", **field("answer_text"))
     # Передаём в прежнюю модель один текст без эмодзи и новых весов.
     state.profile = ". ".join(state.likes + plans + ([extra.strip()] if extra.strip() else []))
     navigation()
@@ -90,14 +89,14 @@ if page == 3:
     step(3, "Какие ЕГЭ ты сдаёшь?")
     st.caption("Выбери хотя бы три предмета и укажи реальные или ожидаемые баллы.")
     chosen = st.multiselect("Предметы ЕГЭ", subjects, placeholder="Выбери предметы",
-                            label_visibility="collapsed", key="answer_subjects")
+                            label_visibility="collapsed", **field("answer_subjects"))
     if chosen:
         st.caption("Укажи баллы от 0 до 100. Если экзамены впереди, введи ожидаемые результаты.")
     columns = st.columns(3)
     scores = {}
     for i, subject in enumerate(chosen):
         scores[subject] = columns[i % 3].number_input(subject, 0, 100, value=None, step=1,
-                                                      key="answer_" + subject)
+                                                      **field("answer_" + subject))
     if any(v is not None and not 0 <= v <= 100 for v in scores.values()):
         st.error("Баллы ЕГЭ должны быть от 0 до 100.")
         st.button("← Назад", on_click=go, args=(2,))
@@ -109,16 +108,16 @@ scores = state.scores
 if page == 4:
     step(4, "Где и как хочешь учиться?")
     city = st.radio("Город", ["Любой"] + list(data["Город"].dropna().unique()),
-                    horizontal=True, key="answer_city")
+                    horizontal=True, **field("answer_city"))
     categories = st.multiselect("Направления", list(data["Категория"].dropna().unique()),
-                                 placeholder="Все направления", key="answer_categories")
+                                 placeholder="Все направления", **field("answer_categories"))
     mode = st.radio("Как планируешь учиться?", ["бюджет", "платное", "оба варианта"],
-                    horizontal=True, key="answer_mode")
+                    horizontal=True, **field("answer_mode"))
     limit = None
     if mode != "бюджет":
         limit = st.number_input("Какой у тебя лимит на год обучения?", min_value=0,
                                 value=None, step=1000, placeholder="Без ограничения, ₽",
-                                key="answer_limit")
+                                **field("answer_limit"))
     if state.get("failed"):
         state.query = None
     subset = data
@@ -174,7 +173,7 @@ if page == 5:
     priorities = {}
     for code, label in criteria.items():
         priorities[code] = st.radio(label, [1, 2, 3, 4, 5], index=None,
-                                     horizontal=True, key="answer_weight_" + code)
+                                     horizontal=True, **field("answer_weight_" + code))
         if code == "C":
             st.caption("Запас — насколько твои баллы выше проходного балла из базы. Например, 258 против 231 дают запас в 27 баллов.")
     state.priorities = priorities

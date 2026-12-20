@@ -59,3 +59,13 @@ div.st-key-pick1{background:linear-gradient(160deg,#173b3e,#151d2b 55%);border-c
 .st-key-portrait{background:radial-gradient(ellipse at 98% 0%,#443573,transparent 58%),linear-gradient(120deg,#19343d,#191a32);padding:22px 26px;border:1px solid #495675;border-radius:22px;gap:8px}
 .st-key-portrait [data-testid=stCaptionContainer] p{letter-spacing:1.6px;color:#99eed7}
 .st-key-portrait [data-testid=stText]{white-space:pre-wrap;overflow-wrap:anywhere;font-family:inherit;color:#ddd9ee}
+
+/* Симметричные поля оставляют место галочке слева и центрируют подпись. */
+[data-testid=stCheckbox] label[data-baseweb=checkbox]{
+ display:grid;grid-template-columns:20px minmax(0,1fr) 20px;align-items:center;
+ gap:8px;margin:0;padding:12px 16px;box-sizing:border-box}
+[data-testid=stCheckbox] label > div:last-child{
+ grid-column:2;grid-row:1;margin:0;padding:0;text-align:center;justify-self:center}
+[data-testid=stCheckbox] label p,[data-testid=stRadio] [role=radiogroup] label p{
+ text-align:center;line-height:1.35;margin:0}
+[data-testid=stRadio] [role=radiogroup] label{align-items:center;justify-content:center}
