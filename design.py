@@ -33,7 +33,7 @@ def intro(data, banner=True):
     st.html(f"""<style>.sky:before{{background-image:url(data:image/svg+xml;base64,{image}) !important}}</style>
     <section class="sky">
     <h1>Куда поступить<br><em>после школы?</em></h1>
-    <p>Сравни {len(data)} программ в {data['Вуз'].nunique()} вузах по предметам ЕГЭ, стоимости и своим интересам.</p>
+    <p>В каталоге {len(data)} программ из {data['Вуз'].nunique()} вузов. Для подбора нужны данные о предметах и местах.</p>
     </section>""")
 
 

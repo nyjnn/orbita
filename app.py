@@ -21,7 +21,7 @@ state = st.session_state
 state.setdefault("page", 1)
 page = state.page
 subjects = ["Русский язык", "Профильная математика", "Информатика", "Физика",
-                "Обществознание", "История", "Иностранный язык", "География"]
+                "Обществознание", "История", "Иностранный язык", "География", "Химия", "Биология", "Литература"]
 # Streamlit удаляет виджеты скрытого шага. Ответы храним отдельно в сессии.
 state.setdefault("answers", {})
 
@@ -79,7 +79,12 @@ if page == 1:
     state.likes = tiles("like", [
         ("💻", "Писать код и создавать игры"), ("📊", "Искать закономерности в данных"),
         ("🎨", "Придумывать дизайн и рекламу"), ("🤝", "Собирать команду и вести проекты"),
-        ("💡", "Придумывать идеи для бизнеса"), ("🔐", "Разбираться в защите данных")])
+        ("💡", "Придумывать идеи для бизнеса"), ("🔐", "Разбираться в защите данных"),
+        ("🩺", "Изучать организм и помогать людям"), ("🧒", "Объяснять новое детям"),
+        ("🛠️", "Собирать механизмы и модели"), ("🏙️", "Придумывать здания и города"),
+        ("📚", "Изучать языки и историю"), ("🎙️", "Писать тексты и брать интервью"),
+        ("🐾", "Заботиться о животных и растениях"), ("🎭", "Играть на сцене и заниматься музыкой"),
+        ("⚗️", "Проводить научные опыты"), ("🏅", "Заниматься спортом")])
     navigation()
 
 if page == 2:
@@ -88,7 +93,14 @@ if page == 2:
     plans = tiles("plan", [
         ("📱", "Разработать приложение"), ("🤖", "Обучить нейросеть"),
         ("🚀", "Запустить своё дело"), ("📈", "Составить финансовый план"),
-        ("🎯", "Продвигать бренд"), ("🗓️", "Организовать работу команды")])
+        ("🎯", "Продвигать бренд"), ("🗓️", "Организовать работу команды"),
+        ("🩺", "Лечить людей"), ("📖", "Работать учителем"),
+        ("🐶", "Стать ветеринаром"), ("🌱", "Выращивать новые сорта растений"),
+        ("✈️", "Проектировать самолёты и спутники"), ("🚆", "Развивать транспорт"),
+        ("🏗️", "Строить дома и мосты"), ("🧪", "Исследовать вещества в лаборатории"),
+        ("🌍", "Переводить книги и речь"), ("🎤", "Работать журналистом"),
+        ("⚖️", "Защищать права людей"), ("💬", "Стать психологом"),
+        ("🎨", "Создавать иллюстрации и костюмы"), ("🧭", "Проводить экскурсии")])
     extra = st.text_area("Что ещё тебе интересно? Можно своими словами",
                          placeholder="Например, хочу делать сайты для музыкантов", **field("answer_text"))
     # Передаём в прежнюю модель один текст без эмодзи и новых весов.
@@ -121,6 +133,9 @@ if page == 4:
                     horizontal=True, key="answer_city", index=radio_index("answer_city", ["Любой"] + list(data["Город"].dropna().unique()), 0))
     categories = st.multiselect("Направления", list(data["Категория"].dropna().unique()),
                                  placeholder="Все направления", **field("answer_categories", "default"))
+    forms = ["Любая"] + sorted(data["Форма обучения"].dropna().unique())
+    form = st.selectbox("Форма обучения", forms, key="answer_form",
+                        index=radio_index("answer_form", forms, forms.index("очная") if "очная" in forms else 0))
     mode = st.radio("Как планируешь учиться?", ["бюджет", "платное", "оба варианта"],
                     horizontal=True, key="answer_mode", index=radio_index("answer_mode", ["бюджет", "платное", "оба варианта"], 0))
     limit = None
@@ -135,10 +150,29 @@ if page == 4:
         subset = subset[subset["Город"] == city]
     if categories:
         subset = subset[subset["Категория"].isin(categories)]
+    if form != "Любая":
+        subset = subset[subset["Форма обучения"] == form]
+    with st.expander(f"Посмотреть каталог по городу, направлению и форме · {len(subset)}"):
+        st.caption("Здесь есть и варианты с неполными данными. Для рейтинга нужны подходящие ЕГЭ и известные места. Дополнительные испытания уточни в вузе.")
+        if len(subset):
+            idx = st.selectbox("Программа", list(subset.index),
+                               format_func=lambda j: f"{data.at[j, PROGRAM]} · {data.at[j, 'Вуз']} · {data.at[j, 'Форма обучения']}")
+            st.write(data.at[idx, DESCRIPTION])
+            from filters import EXAMS, PLACES
+            info = data.loc[idx]
+            if info[EXAMS].notna().all():
+                st.write("Испытания · " + " + ".join(info[EXAMS]))
+            else:
+                st.caption("Требования к экзаменам нужно уточнить")
+            for key, label in [(PLACES, "Бюджетных мест"), (PAID, "Платных мест"), (PRICE, "Цена за год, ₽")]:
+                if pd.notna(info[key]):
+                    st.write(f"{label} · {info[key]:.0f}")
+            st.caption(info["Примечания"])
     result = filter_programs(subset, scores, mode, limit)[0] if not subset.empty else subset
     if result.empty:
-        st.info("Подходящих программ нет. Попробуй другой город, направление или условия оплаты. Предметы можно изменить на шаге 3.")
+        st.info("Не удалось подтвердить совпадение по предметам и местам. Попробуй другой город, направление или условия оплаты. Предметы можно изменить на шаге 3.")
     else:
+        st.caption(f"По предметам и условиям подходят {len(result)} вариантов. Минимальные баллы и дополнительные требования проверь в вузе.")
         state.selection = (result, mode)
         state.pool = subset
         state.cap = limit
@@ -165,7 +199,7 @@ metrics = calculate(data.loc[result.index], scores)
 criteria = {}
 if metrics["Позиция C"].notna().any():
     criteria["C"] = "Хочу иметь запас баллов ЕГЭ"
-if mode != "платное":
+if mode != "платное" and metrics["Места B"].notna().any():
     criteria["B"] = "Мне важно, чтобы было больше бюджетных мест"
 if mode != "бюджет":
     metrics["Цена P"] = 100 - normalize(result[PRICE])
@@ -179,7 +213,10 @@ if page == 5:
     step(5, "Что для тебя важно?")
     if state.failed:
         st.warning("Не удалось сравнить интересы. Можно продолжить без них или вернуться и попробовать снова.")
-    st.caption("1 — почти не важно, 5 — очень важно")
+    if not criteria:
+        st.info("Данных для расчёта рейтинга пока нет. Можно посмотреть подходящие программы без баллов.")
+    else:
+        st.caption("1 — почти не важно, 5 — очень важно")
     priorities = {}
     for code, label in criteria.items():
         priorities[code] = st.radio(label, [1, 2, 3, 4, 5], index=radio_index("answer_weight_" + code, [1, 2, 3, 4, 5]),
@@ -204,6 +241,12 @@ def show_cards(rows, offset):
         with columns[pos].container(border=True, key=f"pick{place}"):
             card_title(place, result.at[idx, PROGRAM])
             st.caption(result.at[idx, "Вуз"])
+            st.caption(data.at[idx, "Категория"] + " · " + data.at[idx, "Форма обучения"])
+            notes = data.at[idx, "Примечания"]
+            if "суммировать" in notes:
+                st.caption("Места общие для конкурсной группы")
+            if "английский" in notes:
+                st.caption("Уточни допустимый иностранный язык в вузе")
             rating = row["Рейтинг"]
             st.metric("По твоим приоритетам", "Нет данных" if pd.isna(rating) else f"{rating:.2f}")
             basis = "бюджет" if mode == "бюджет" else result.at[idx, "Доступная основа"]
@@ -221,6 +264,8 @@ def show_cards(rows, offset):
                 else:
                     direction = "выше" if reserve > 0 else "ниже"
                     st.write(f"ЕГЭ {direction} ориентира {year:.0f} года на {abs(reserve):.0f} б.")
+            else:
+                st.caption("Нет подтверждённых данных для расчёта конкурентного запаса")
             explain(idx, data, metrics, weights)
             if any(pd.isna(row["Вес " + k]) for k in weights):
                 st.caption("Оценка по доступным данным")
@@ -237,7 +282,9 @@ except (ImportError, OSError):
 st.button("← Изменить приоритеты", on_click=go, args=(5,), type="tertiary")
 if len(ranking) > 3:
     with st.expander(f"Другие варианты ({len(ranking)-3})"):
-        for start in range(3, len(ranking), 3):
+        pages = list(range(3, len(ranking), 9))
+        first = st.selectbox("Места в подборке", pages, format_func=lambda x: f"{x+1}–{min(x+9, len(ranking))}")
+        for start in range(first, min(first+9, len(ranking)), 3):
             show_cards(ranking.iloc[start:start+3], start)
 
 

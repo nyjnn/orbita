@@ -1,7 +1,7 @@
 """Пояснения и эксперименты с ответами без изменения исходной анкеты."""
 import pandas as pd
 import streamlit as st
-from filters import PROGRAM, EXAMS, SUMMARY, PRICE, PAID, filter_programs
+from filters import PROGRAM, EXAMS, DESCRIPTION, SUMMARY, PRICE, PAID, filter_programs
 from calculations import calculate
 
 
@@ -37,7 +37,7 @@ def explain(idx, data, metrics, weights):
         st.write("Главный вклад в рейтинг — " + reason)
     with st.expander("Что здесь изучают?"):
         description = data.at[idx, SUMMARY]
-        st.write(description if pd.notna(description) else "В базе пока нет описания.")
+        st.write(description if pd.notna(description) else "О направлении · " + data.at[idx, DESCRIPTION])
 
 
 def compare(data, result, metrics, ranking, mode):
@@ -45,7 +45,7 @@ def compare(data, result, metrics, ranking, mode):
         return
     with st.expander("Сравнить программы"):
         selected = st.multiselect("Выбери две или три программы", list(ranking.index),
-                                  format_func=lambda i: data.at[i, PROGRAM],
+                                  format_func=lambda i: f"{data.at[i, PROGRAM]} · {data.at[i, 'Вуз']} · {data.at[i, 'Форма обучения']}",
                                   max_selections=3, placeholder="Выбрать программы")
         if len(selected) < 2:
             return
@@ -63,6 +63,8 @@ def compare(data, result, metrics, ranking, mode):
                     st.write(f"Платных мест · {r[PAID]:.0f} · {cost}")
                 if pd.notna(m["Запас"]):
                     st.write(f"Запас · {m['Запас']:+.0f} б. к ориентиру {m['Год']:.0f} г.")
+                else:
+                    st.caption("Нет подтверждённых данных для расчёта конкурентного запаса")
                 if pd.notna(m.get("Сходство A")):
                     st.write(f"Сходство интересов · {m['Сходство A']:.1f} из 100")
 

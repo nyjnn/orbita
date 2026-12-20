@@ -31,6 +31,11 @@ def load_model():
     return tokenizer, session
 
 
+@lru_cache(maxsize=512)
+def program_vector(text):
+    return embed(text)
+
+
 def embed(text):
     import numpy as np
     tokenizer, session = load_model()
@@ -61,5 +66,5 @@ def analyze(text, descriptions):
     results = {}
     for index, description in descriptions.dropna().items():
         if description.strip():
-            results[index] = similarity(interests, embed(description.strip()))
+            results[index] = similarity(interests, program_vector(description.strip()))
     return results

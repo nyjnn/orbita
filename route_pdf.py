@@ -96,7 +96,7 @@ def make_route(result, metrics, ranking, scores, mode, weights, profile):
         line(48, y-23, f"0{pos+1}    /    {row['Код направления']}", 10, violet, "Bold")
         line(434, y-24, "Нет оценки" if pd.isna(rating) else f"{rating:.2f} / 100", 14, violet, "Bold", 110)
         line(48, y-46, row[PROGRAM], 14, ink, "Bold", 497)
-        line(48, y-65, row["Вуз"], 10, muted, width=497)
+        line(48, y-65, row["Форма обучения"].capitalize() + " · " + row["Вуз"], 10, muted, width=497)
         basis = "бюджет" if mode == "бюджет" else row["Доступная основа"]
         options = []
         if "бюджет" in basis:
@@ -105,10 +105,10 @@ def make_route(result, metrics, ranking, scores, mode, weights, profile):
             options.append(f"Платное: {row[PRICE]:,.0f} руб. в год".replace(",", " ")
                            if pd.notna(row[PRICE]) else "Платное обучение, цена неизвестна")
         line(48, y-87, "    ·    ".join(options))
-        gap = "нет подтверждённого ориентира"
+        gap = "Нет подтверждённых данных для расчёта конкурентного запаса"
         if pd.notna(m["Запас"]):
             gap = f"разница с ориентиром {m['Год']:.0f} г. ({m['Ориентир']:.0f}): {m['Запас']:+.0f} б."
-        line(48, y-106, f"Сумма ЕГЭ: {m['Сумма ЕГЭ']:.0f}    ·    {gap}", 10, muted)
+        line(48, y-106, f"Сумма ЕГЭ: {m['Сумма ЕГЭ']:.0f}    ·    {gap}", 10, muted, width=497)
         reason = strongest(idx, metrics, weights)
         if reason:
             line(48, y-128, "Главный вклад в рейтинг — " + reason, 11, violet, "Bold", 497)

@@ -1,7 +1,7 @@
 from pathlib import Path
 import pandas as pd
 
-FILE = Path(__file__).with_name("baza_vuzov_chistovaya_i_test.xlsx")
+FILE = Path(__file__).with_name("orbita_2026.xlsx")
 PROGRAM = "Образовательная программа / профиль"
 PLACES = "Бюджетных мест, 2026"
 PAID = "Платных мест, 2026"
@@ -18,7 +18,7 @@ SOURCE = "Ссылка на официальный источник"
 
 
 def load_programs():
-    data = pd.read_excel(FILE, sheet_name="База программ", usecols=[SOURCE, SUMMARY, "Город", "Категория"] + DISPLAY + EXAMS + [REFERENCE, YEAR, DESCRIPTION, PAID, PRICE])
+    data = pd.read_excel(FILE, sheet_name="База программ", usecols=[SOURCE, SUMMARY, "Форма обучения", "Направление подготовки", "Примечания", "Город", "Категория"] + DISPLAY + EXAMS + [REFERENCE, YEAR, DESCRIPTION, PAID, PRICE])
     # Текстовые пометки вместо числа оставляем пропусками.
     for column in (PLACES, REFERENCE, YEAR, PAID, PRICE):
         data[column] = pd.to_numeric(data[column], errors="coerce")
@@ -108,7 +108,7 @@ def filter_programs(data, scores, mode="бюджет", limit=None):
             "Итог": "Оставить" if keep else "Исключить",
             "Причина": explanation + ". " + detail,
         })
-    result = data.loc[selected, DISPLAY].copy()
+    result = data.loc[selected, DISPLAY + ["Форма обучения", "Категория"]].copy()
     if mode != "бюджет":
         result["Доступная основа"] = [options[i] for i in selected]
         eligible = result["Доступная основа"].str.contains("платное") if selected else pd.Series(False, index=result.index)
@@ -116,7 +116,7 @@ def filter_programs(data, scores, mode="бюджет", limit=None):
             result[field] = data.loc[selected, field].where(eligible)
         if mode == "платное":
             result = result.drop(columns=PLACES)
-    log = pd.DataFrame(diagnostics)
+    log = pd.DataFrame(diagnostics, columns=["№", "Программа", "ЕГЭ", "Бюджет", "Итог", "Причина"])
     if mode == "платное":
         log = log.drop(columns="Бюджет")
     return result, log
