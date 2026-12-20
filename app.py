@@ -1,7 +1,7 @@
 import pandas as pd
 import streamlit as st
 from interests import analyze
-from filters import DESCRIPTION, PAID, PRICE, FILE, REFERENCE, YEAR, PLACES
+from filters import DESCRIPTION, PRICE, FILE, REFERENCE, YEAR, PLACES
 from calculations import normalize
 from calculations import calculate, rank_programs
 from zipfile import BadZipFile
@@ -139,9 +139,6 @@ if page == 4:
                     horizontal=True, key="answer_city", index=radio_index("answer_city", ["Любой"] + list(data["Город"].dropna().unique()), 0))
     categories = st.multiselect("Направления", list(data["Категория"].dropna().unique()),
                                  placeholder="Все направления", **field("answer_categories", "default"))
-    forms = ["Любая"] + sorted(data["Форма обучения"].dropna().unique())
-    form = st.selectbox("Форма обучения", forms, key="answer_form",
-                        index=radio_index("answer_form", forms, forms.index("очная") if "очная" in forms else 0))
     mode = st.radio("Как планируешь учиться?", ["бюджет", "платное", "оба варианта"],
                     horizontal=True, key="answer_mode", index=radio_index("answer_mode", ["бюджет", "платное", "оба варианта"], 0))
     limit = None
@@ -158,24 +155,6 @@ if page == 4:
         subset = subset[subset["Город"] == city]
     if categories:
         subset = subset[subset["Категория"].isin(categories)]
-    if form != "Любая":
-        subset = subset[subset["Форма обучения"] == form]
-    with st.expander(f"Посмотреть каталог по городу, направлению и форме · {len(subset)}"):
-        st.caption("Здесь есть и варианты с неполными данными. Для рейтинга нужны подходящие ЕГЭ и известные места. Дополнительные испытания уточни в вузе.")
-        if len(subset):
-            idx = st.selectbox("Программа", list(subset.index),
-                               format_func=lambda j: f"{data.at[j, PROGRAM]} · {data.at[j, 'Вуз']} · {data.at[j, 'Форма обучения']}")
-            st.write(data.at[idx, DESCRIPTION])
-            from filters import EXAMS, PLACES
-            info = data.loc[idx]
-            if info[EXAMS].notna().all():
-                st.write("Испытания · " + " + ".join(info[EXAMS]))
-            else:
-                st.caption("Требования к экзаменам нужно уточнить")
-            for key, label in [(PLACES, "Бюджетных мест"), (PAID, "Платных мест"), (PRICE, "Цена за год, ₽")]:
-                if pd.notna(info[key]):
-                    st.write(f"{label} · {info[key]:.0f}")
-            st.caption(info["Примечания"])
     # Сравниваем только с конкурсом на выбранную основу обучения.
     subset = subset.copy()
     use_paid = (mode == "платное") | ((mode == "оба варианта") & ~subset[PLACES].gt(0))
