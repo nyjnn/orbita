@@ -26,18 +26,28 @@ subjects = ["Русский язык", "Профильная математик�
 state.setdefault("answers", {})
 
 
-def remember(key):
-    state.answers[key] = state[key]
+def field(key, kind="value"):
+    # При входе на шаг задаём сохранённые значения прямо в элементах формы.
+    options = {"key": key}
+    if key == "answer_limit" or key.removeprefix("answer_") in subjects:
+        options["value"] = None
+    if key in state.answers:
+        saved = state.answers[key]
+        options[kind] = saved
+    return options
 
 
-def field(key):
-    # Восстанавливаем даже снятые галочки, пустые списки и нулевые баллы.
-    if key not in state and key in state.answers:
-        state[key] = state.answers[key]
-    return dict(key=key, on_change=remember, args=(key,))
+def radio_index(key, choices, fallback=None):
+    value = state.answers.get(key)
+    return choices.index(value) if value in choices else fallback
 
 
 def go(page):
+    # Запоминаем ответы только при переходе, чтобы значения по умолчанию
+    # не менялись при каждом клике на текущем шаге.
+    for key in list(state):
+        if key.startswith("answer_"):
+            state.answers[key] = state[key]
     state.page = page
 
 
@@ -89,13 +99,13 @@ if page == 3:
     step(3, "Какие ЕГЭ ты сдаёшь?")
     st.caption("Выбери хотя бы три предмета и укажи реальные или ожидаемые баллы.")
     chosen = st.multiselect("Предметы ЕГЭ", subjects, placeholder="Выбери предметы",
-                            label_visibility="collapsed", **field("answer_subjects"))
+                            label_visibility="collapsed", **field("answer_subjects", "default"))
     if chosen:
         st.caption("Укажи баллы от 0 до 100. Если экзамены впереди, введи ожидаемые результаты.")
     columns = st.columns(3)
     scores = {}
     for i, subject in enumerate(chosen):
-        scores[subject] = columns[i % 3].number_input(subject, 0, 100, value=None, step=1,
+        scores[subject] = columns[i % 3].number_input(subject, 0, 100, step=1,
                                                       **field("answer_" + subject))
     if any(v is not None and not 0 <= v <= 100 for v in scores.values()):
         st.error("Баллы ЕГЭ должны быть от 0 до 100.")
@@ -108,15 +118,15 @@ scores = state.scores
 if page == 4:
     step(4, "Где и как хочешь учиться?")
     city = st.radio("Город", ["Любой"] + list(data["Город"].dropna().unique()),
-                    horizontal=True, **field("answer_city"))
+                    horizontal=True, key="answer_city", index=radio_index("answer_city", ["Любой"] + list(data["Город"].dropna().unique()), 0))
     categories = st.multiselect("Направления", list(data["Категория"].dropna().unique()),
-                                 placeholder="Все направления", **field("answer_categories"))
+                                 placeholder="Все направления", **field("answer_categories", "default"))
     mode = st.radio("Как планируешь учиться?", ["бюджет", "платное", "оба варианта"],
-                    horizontal=True, **field("answer_mode"))
+                    horizontal=True, key="answer_mode", index=radio_index("answer_mode", ["бюджет", "платное", "оба варианта"], 0))
     limit = None
     if mode != "бюджет":
         limit = st.number_input("Какой у тебя лимит на год обучения?", min_value=0,
-                                value=None, step=1000, placeholder="Без ограничения, ₽",
+                                step=1000, placeholder="Без ограничения, ₽",
                                 **field("answer_limit"))
     if state.get("failed"):
         state.query = None
@@ -172,8 +182,8 @@ if page == 5:
     st.caption("1 — почти не важно, 5 — очень важно")
     priorities = {}
     for code, label in criteria.items():
-        priorities[code] = st.radio(label, [1, 2, 3, 4, 5], index=None,
-                                     horizontal=True, **field("answer_weight_" + code))
+        priorities[code] = st.radio(label, [1, 2, 3, 4, 5], index=radio_index("answer_weight_" + code, [1, 2, 3, 4, 5]),
+                                     horizontal=True, key="answer_weight_" + code)
         if code == "C":
             st.caption("Запас — насколько твои баллы выше проходного балла из базы. Например, 258 против 231 дают запас в 27 баллов.")
     state.priorities = priorities
