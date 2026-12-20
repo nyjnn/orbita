@@ -110,17 +110,17 @@ if page == 2:
 if page == 3:
     step(3, "Какие ЕГЭ ты сдаёшь?")
     basic = "Базовая математика"
-    st.caption("Выбери предметы. Для подбора нужны три ЕГЭ для поступления, включая русский язык.")
+    st.caption("Выбери русский язык и ещё хотя бы два экзамена. Базовую математику тоже можно выбрать.")
     chosen = st.multiselect("Предметы ЕГЭ", subjects[:2] + [basic] + subjects[2:], placeholder="Выбери предметы",
                             label_visibility="collapsed", **field("answer_subjects", "default"))
     conflict = basic in chosen and "Профильная математика" in chosen
     if conflict:
         st.warning("Выбери один уровень математики — базовый или профильный.")
     elif basic in chosen:
-        st.info("Базовая математика нужна для аттестата. Балл за неё вводить не нужно. Подберём программы, где можно поступить без профильной математики.")
+        st.info("За базовую математику балл вводить не нужно. Она не входит в конкурсную сумму.")
     admission = [subject for subject in chosen if subject != basic]
     if basic in chosen and not conflict and len(admission) < 3:
-        st.caption("Например, для медицины можно выбрать русский язык, химию и биологию.")
+        st.caption("С русским и ещё одним предметом можно продолжить. Покажем, какой экзамен потребуется дополнительно.")
     if admission:
         st.caption("Укажи баллы от 0 до 100. Если экзамены впереди, введи ожидаемые результаты.")
     columns = st.columns(3)
@@ -133,9 +133,27 @@ if page == 3:
         st.button("← Назад", on_click=go, args=(2,))
         st.stop()
     state.scores = scores
-    navigation(not conflict and "Русский язык" in scores and len(admission) >= 3 and None not in scores.values())
+    preview = basic in chosen and len(admission) == 2
+    ready = not conflict and "Русский язык" in scores and len(chosen) >= 3
+    if ready and not preview and None in scores.values():
+        st.caption("Чтобы продолжить, заполни баллы по каждому предмету.")
+    navigation(ready and (preview or None not in scores.values()))
 
 scores = state.scores
+if page == 5 and len(scores) == 2:
+    step(5, "Какой ещё экзамен пригодится?")
+    st.write("Твои предметы · " + " и ".join(scores))
+    st.caption("Это предварительная подборка. Для каждой программы ниже нужен ещё один экзамен. Рейтинг и запас баллов пока не рассчитываем.")
+    if not state.paths:
+        st.info("С такими условиями в базе нет программ, где достаточно добавить один экзамен. Попробуй изменить фильтры.")
+    for exam, rows in state.paths:
+        with st.expander(f"{exam} · {len(rows)}"):
+            for _, row in rows.iterrows():
+                st.write("**" + row[PROGRAM] + "**")
+                st.caption(row["Вуз"] + " · " + row.get("Доступная основа", "бюджет"))
+    st.button("← Назад", on_click=go, args=(4,))
+    st.button("Изменить предметы ЕГЭ", on_click=go, args=(3,), type="primary")
+    st.stop()
 if page == 4:
     step(4, "Где и как хочешь учиться?")
     city = st.radio("Город", ["Любой"] + list(data["Город"].dropna().unique()),
@@ -177,6 +195,22 @@ if page == 4:
                 if pd.notna(info[key]):
                     st.write(f"{label} · {info[key]:.0f}")
             st.caption(info["Примечания"])
+    if len(scores) == 2:
+        from filters import EXAMS, subject_name
+        # Только наличие предметов. Баллы в этом режиме не рассчитываются.
+        options = {subject_name(x): x for x in subjects}
+        extra = {x.strip() for col in EXAMS for value in subset[col].dropna()
+                 for x in value.split("/") if x.strip() and subject_name(x) not in options}
+        paths = []
+        for exam in subjects[2:] + sorted(extra):
+            if exam in scores or subset.empty:
+                continue
+            matches, _ = filter_programs(subset, dict.fromkeys([*scores, exam], True), mode, limit)
+            if not matches.empty:
+                paths.append((exam, matches))
+        state.paths = sorted(paths, key=lambda pair: -len(pair[1]))
+        st.info("На следующем шаге покажем варианты с дополнительным экзаменом. Баллы можно указать позже.")
+        navigation()
     # Сравниваем только с конкурсом на выбранную основу обучения.
     subset = subset.copy()
     use_paid = (mode == "платное") | ~subset[PLACES].gt(0)
