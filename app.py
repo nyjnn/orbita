@@ -1,7 +1,7 @@
 import pandas as pd
 import streamlit as st
 from interests import analyze
-from filters import DESCRIPTION, PAID, PRICE
+from filters import DESCRIPTION, PAID, PRICE, FILE, REFERENCE, YEAR, PLACES
 from calculations import normalize
 from calculations import calculate, rank_programs
 from zipfile import BadZipFile
@@ -109,14 +109,23 @@ if page == 2:
 
 if page == 3:
     step(3, "Какие ЕГЭ ты сдаёшь?")
-    st.caption("Выбери хотя бы три предмета и укажи реальные или ожидаемые баллы.")
-    chosen = st.multiselect("Предметы ЕГЭ", subjects, placeholder="Выбери предметы",
+    basic = "Базовая математика"
+    st.caption("Выбери предметы. Для подбора нужны три ЕГЭ для поступления, включая русский язык.")
+    chosen = st.multiselect("Предметы ЕГЭ", subjects[:2] + [basic] + subjects[2:], placeholder="Выбери предметы",
                             label_visibility="collapsed", **field("answer_subjects", "default"))
-    if chosen:
+    conflict = basic in chosen and "Профильная математика" in chosen
+    if conflict:
+        st.warning("Выбери один уровень математики — базовый или профильный.")
+    elif basic in chosen:
+        st.info("Базовая математика нужна для аттестата. Балл за неё вводить не нужно. Подберём программы, где можно поступить без профильной математики.")
+    admission = [subject for subject in chosen if subject != basic]
+    if basic in chosen and not conflict and len(admission) < 3:
+        st.caption("Например, для медицины можно выбрать русский язык, химию и биологию.")
+    if admission:
         st.caption("Укажи баллы от 0 до 100. Если экзамены впереди, введи ожидаемые результаты.")
     columns = st.columns(3)
     scores = {}
-    for i, subject in enumerate(chosen):
+    for i, subject in enumerate(admission):
         scores[subject] = columns[i % 3].number_input(subject, 0, 100, step=1,
                                                       **field("answer_" + subject))
     if any(v is not None and not 0 <= v <= 100 for v in scores.values()):
@@ -124,7 +133,7 @@ if page == 3:
         st.button("← Назад", on_click=go, args=(2,))
         st.stop()
     state.scores = scores
-    navigation(len(chosen) >= 3 and None not in scores.values())
+    navigation(not conflict and "Русский язык" in scores and len(admission) >= 3 and None not in scores.values())
 
 scores = state.scores
 if page == 4:
@@ -168,6 +177,14 @@ if page == 4:
                 if pd.notna(info[key]):
                     st.write(f"{label} · {info[key]:.0f}")
             st.caption(info["Примечания"])
+    # Сравниваем только с конкурсом на выбранную основу обучения.
+    subset = subset.copy()
+    use_paid = (mode == "платное") | ~subset[PLACES].gt(0)
+    if use_paid.any():
+        thresholds = pd.read_excel(FILE, sheet_name="Платные ориентиры").set_index("№")
+        ids = subset.loc[use_paid, "№"]
+        subset.loc[use_paid, REFERENCE] = ids.map(thresholds["Балл"])
+        subset.loc[use_paid, YEAR] = ids.map(thresholds["Год"])
     result = filter_programs(subset, scores, mode, limit)[0] if not subset.empty else subset
     if result.empty:
         st.info("Не удалось подтвердить совпадение по предметам и местам. Попробуй другой город, направление или условия оплаты. Предметы можно изменить на шаге 3.")
@@ -195,7 +212,7 @@ if page == 5:
 
 
 # Считаем показатели как прежде, без вывода промежуточных таблиц.
-metrics = calculate(data.loc[result.index], scores)
+metrics = calculate(state.pool.loc[result.index], scores)
 criteria = {}
 if metrics["Позиция C"].notna().any():
     criteria["C"] = "Хочу иметь запас баллов ЕГЭ"
