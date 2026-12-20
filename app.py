@@ -18,6 +18,9 @@ except (OSError, ValueError, BadZipFile) as error:
 
 # Сохраняем ответы при переходах между экранами Streamlit.
 state = st.session_state
+if state.get("catalog_version") != "156-2026":
+    state.clear()
+    state.catalog_version = "156-2026"
 state.setdefault("page", 1)
 page = state.page
 subjects = ["Русский язык", "Профильная математика", "Информатика", "Физика",
@@ -83,7 +86,7 @@ if page == 1:
         ("🩺", "Изучать организм и помогать людям"), ("🧒", "Объяснять новое детям"),
         ("🛠️", "Собирать механизмы и модели"), ("🏙️", "Придумывать здания и города"),
         ("📚", "Изучать языки и историю"), ("🎙️", "Писать тексты и брать интервью"),
-        ("🐾", "Заботиться о животных и растениях"), ("🎭", "Играть на сцене и заниматься музыкой"),
+        ("🌱", "Изучать природу"), ("⚖️", "Разбираться в законах"),
         ("⚗️", "Проводить научные опыты"), ("🏅", "Заниматься спортом")])
     navigation()
 
@@ -94,13 +97,13 @@ if page == 2:
         ("📱", "Разработать приложение"), ("🤖", "Обучить нейросеть"),
         ("🚀", "Запустить своё дело"), ("📈", "Составить финансовый план"),
         ("🎯", "Продвигать бренд"), ("🗓️", "Организовать работу команды"),
-        ("🩺", "Лечить людей"), ("📖", "Работать учителем"),
-        ("🐶", "Стать ветеринаром"), ("🌱", "Выращивать новые сорта растений"),
+        ("🧬", "Изучать биологию"), ("📖", "Работать учителем"),
+        ("🔬", "Работать в лаборатории"), ("🌱", "Защищать окружающую среду"),
         ("✈️", "Проектировать самолёты и спутники"), ("🚆", "Развивать транспорт"),
         ("🏗️", "Строить дома и мосты"), ("🧪", "Исследовать вещества в лаборатории"),
         ("🌍", "Переводить книги и речь"), ("🎤", "Работать журналистом"),
         ("⚖️", "Защищать права людей"), ("💬", "Стать психологом"),
-        ("🎨", "Создавать иллюстрации и костюмы"), ("🧭", "Проводить экскурсии")])
+        ("🎨", "Проектировать интерьеры"), ("🧭", "Изучать историю")])
     extra = st.text_area("Что ещё тебе интересно? Можно своими словами",
                          placeholder="Например, хочу делать сайты для музыкантов", **field("answer_text"))
     # Передаём в прежнюю модель один текст без эмодзи и новых весов.
@@ -109,23 +112,14 @@ if page == 2:
 
 if page == 3:
     step(3, "Какие ЕГЭ ты сдаёшь?")
-    basic = "Базовая математика"
-    st.caption("Выбери русский язык и ещё хотя бы два экзамена. Базовую математику тоже можно выбрать.")
-    chosen = st.multiselect("Предметы ЕГЭ", subjects[:2] + [basic] + subjects[2:], placeholder="Выбери предметы",
+    st.caption("Выбери минимум три ЕГЭ, включая русский язык. Если нужна математика, укажи профильную.")
+    chosen = st.multiselect("Предметы ЕГЭ", subjects, placeholder="Выбери предметы",
                             label_visibility="collapsed", **field("answer_subjects", "default"))
-    conflict = basic in chosen and "Профильная математика" in chosen
-    if conflict:
-        st.warning("Выбери один уровень математики — базовый или профильный.")
-    elif basic in chosen:
-        st.info("За базовую математику балл вводить не нужно. Она не входит в конкурсную сумму.")
-    admission = [subject for subject in chosen if subject != basic]
-    if basic in chosen and not conflict and len(admission) < 3:
-        st.caption("С русским и ещё одним предметом можно продолжить. Покажем, какой экзамен потребуется дополнительно.")
-    if admission:
+    if chosen:
         st.caption("Укажи баллы от 0 до 100. Если экзамены впереди, введи ожидаемые результаты.")
     columns = st.columns(3)
     scores = {}
-    for i, subject in enumerate(admission):
+    for i, subject in enumerate(chosen):
         scores[subject] = columns[i % 3].number_input(subject, 0, 100, step=1,
                                                       **field("answer_" + subject))
     if any(v is not None and not 0 <= v <= 100 for v in scores.values()):
@@ -133,27 +127,12 @@ if page == 3:
         st.button("← Назад", on_click=go, args=(2,))
         st.stop()
     state.scores = scores
-    preview = basic in chosen and len(admission) == 2
-    ready = not conflict and "Русский язык" in scores and len(chosen) >= 3
-    if ready and not preview and None in scores.values():
+    ready = "Русский язык" in scores and len(chosen) >= 3
+    if ready and None in scores.values():
         st.caption("Чтобы продолжить, заполни баллы по каждому предмету.")
-    navigation(ready and (preview or None not in scores.values()))
+    navigation(ready and None not in scores.values())
 
 scores = state.scores
-if page == 5 and len(scores) == 2:
-    step(5, "Какой ещё экзамен пригодится?")
-    st.write("Твои предметы · " + " и ".join(scores))
-    st.caption("Это предварительная подборка. Для каждой программы ниже нужен ещё один экзамен. Рейтинг и запас баллов пока не рассчитываем.")
-    if not state.paths:
-        st.info("С такими условиями в базе нет программ, где достаточно добавить один экзамен. Попробуй изменить фильтры.")
-    for exam, rows in state.paths:
-        with st.expander(f"{exam} · {len(rows)}"):
-            for _, row in rows.iterrows():
-                st.write("**" + row[PROGRAM] + "**")
-                st.caption(row["Вуз"] + " · " + row.get("Доступная основа", "бюджет"))
-    st.button("← Назад", on_click=go, args=(4,))
-    st.button("Изменить предметы ЕГЭ", on_click=go, args=(3,), type="primary")
-    st.stop()
 if page == 4:
     step(4, "Где и как хочешь учиться?")
     city = st.radio("Город", ["Любой"] + list(data["Город"].dropna().unique()),
@@ -170,6 +149,8 @@ if page == 4:
         limit = st.number_input("Какой у тебя лимит на год обучения?", min_value=0,
                                 step=1000, placeholder="Без ограничения, ₽",
                                 **field("answer_limit"))
+    if mode == "оба варианта":
+        st.caption("Если есть бюджетные места, запас считаем по бюджету. Для сравнения с платным конкурсом выбери «платное».")
     if state.get("failed"):
         state.query = None
     subset = data
@@ -195,26 +176,11 @@ if page == 4:
                 if pd.notna(info[key]):
                     st.write(f"{label} · {info[key]:.0f}")
             st.caption(info["Примечания"])
-    if len(scores) == 2:
-        from filters import EXAMS, subject_name
-        # Только наличие предметов. Баллы в этом режиме не рассчитываются.
-        options = {subject_name(x): x for x in subjects}
-        extra = {x.strip() for col in EXAMS for value in subset[col].dropna()
-                 for x in value.split("/") if x.strip() and subject_name(x) not in options}
-        paths = []
-        for exam in subjects[2:] + sorted(extra):
-            if exam in scores or subset.empty:
-                continue
-            matches, _ = filter_programs(subset, dict.fromkeys([*scores, exam], True), mode, limit)
-            if not matches.empty:
-                paths.append((exam, matches))
-        state.paths = sorted(paths, key=lambda pair: -len(pair[1]))
-        st.info("На следующем шаге покажем варианты с дополнительным экзаменом. Баллы можно указать позже.")
-        navigation()
     # Сравниваем только с конкурсом на выбранную основу обучения.
     subset = subset.copy()
-    use_paid = (mode == "платное") | ~subset[PLACES].gt(0)
+    use_paid = (mode == "платное") | ((mode == "оба варианта") & ~subset[PLACES].gt(0))
     if use_paid.any():
+        subset = subset.astype({REFERENCE: float, YEAR: float})
         thresholds = pd.read_excel(FILE, sheet_name="Платные ориентиры").set_index("№")
         ids = subset.loc[use_paid, "№"]
         subset.loc[use_paid, REFERENCE] = ids.map(thresholds["Балл"])
