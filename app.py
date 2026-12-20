@@ -1,0 +1,236 @@
+import pandas as pd
+import streamlit as st
+from interests import analyze
+from filters import DESCRIPTION, PAID, PRICE
+from calculations import normalize
+from calculations import calculate, rank_programs
+from zipfile import BadZipFile
+from filters import load_programs, filter_programs, PROGRAM
+
+st.set_page_config(page_title="Выбор программы", layout="wide")
+from design import intro, step, card_title
+try:
+    data = load_programs()
+except (OSError, ValueError, BadZipFile) as error:
+    st.error(f"Не удалось прочитать базу. Проверь файл Excel рядом с app.py и лист «База программ». {error}")
+    st.stop()
+
+
+# Сохраняем ответы при переходах между экранами Streamlit.
+state = st.session_state
+state.setdefault("page", 1)
+page = state.page
+subjects = ["Русский язык", "Профильная математика", "Информатика", "Физика",
+                "Обществознание", "История", "Иностранный язык", "География"]
+# У каждого экрана свои поля. Сохраняем значения скрытых виджетов.
+for name in list(state):
+    if name.startswith("answer_"):
+        owner = 3
+        if name.startswith("answer_like"):
+            owner = 1
+        elif name.startswith("answer_plan") or name == "answer_text":
+            owner = 2
+        elif name in ("answer_city", "answer_categories", "answer_mode", "answer_limit"):
+            owner = 4
+        elif name.startswith("answer_weight"):
+            owner = 5
+        if page != owner:
+            state[name] = state[name]
+
+
+def go(page):
+    state.page = page
+
+
+def navigation(ready=True, title="Дальше →"):
+    back, forward = st.columns(2)
+    if page > 1:
+        back.button("← Назад", on_click=go, args=(page-1,), type="tertiary")
+    forward.button(title, disabled=not ready, on_click=go, args=(page+1,), type="primary")
+    st.stop()
+
+
+def tiles(prefix, choices):
+    # Галочка и подсветка показывают, какие карточки выбраны.
+    columns = st.columns(2)
+    selected = []
+    for i, (icon, label) in enumerate(choices):
+        if columns[i % 2].checkbox(f"{icon}   **{label}**", key=f"answer_{prefix}{i}"):
+            selected.append(label)
+    return selected
+
+
+intro(data, page == 1)
+if page <= 5:
+    st.progress(page / 5)
+
+if page == 1:
+    step(1, "Что тебе нравится делать?")
+    st.caption("Выбирай всё, что нравится. Можно и пропустить.")
+    state.likes = tiles("like", [
+        ("💻", "Писать код и создавать игры"), ("📊", "Искать закономерности в данных"),
+        ("🎨", "Придумывать дизайн и рекламу"), ("🤝", "Собирать команду и вести проекты"),
+        ("💡", "Придумывать идеи для бизнеса"), ("🔐", "Разбираться в защите данных")])
+    navigation()
+
+if page == 2:
+    step(2, "Чем ты хочешь заниматься в будущем?")
+    st.caption("Выбери всё, что хотелось бы попробовать. Если пока не знаешь, этот шаг можно пропустить.")
+    plans = tiles("plan", [
+        ("📱", "Разработать приложение"), ("🤖", "Обучить нейросеть"),
+        ("🚀", "Запустить своё дело"), ("📈", "Составить финансовый план"),
+        ("🎯", "Продвигать бренд"), ("🗓️", "Организовать работу команды")])
+    extra = st.text_area("Что ещё тебе интересно? Можно своими словами",
+                         placeholder="Например, хочу делать сайты для музыкантов", key="answer_text")
+    # Передаём в прежнюю модель один текст без эмодзи и новых весов.
+    state.profile = ". ".join(state.likes + plans + ([extra.strip()] if extra.strip() else []))
+    navigation()
+
+if page == 3:
+    step(3, "Какие ЕГЭ ты сдаёшь?")
+    st.caption("Выбери хотя бы три предмета и укажи реальные или ожидаемые баллы.")
+    chosen = st.multiselect("Предметы ЕГЭ", subjects, placeholder="Выбери предметы",
+                            label_visibility="collapsed", key="answer_subjects")
+    if chosen:
+        st.caption("Укажи баллы от 0 до 100. Если экзамены впереди, введи ожидаемые результаты.")
+    columns = st.columns(3)
+    scores = {}
+    for i, subject in enumerate(chosen):
+        scores[subject] = columns[i % 3].number_input(subject, 0, 100, value=None, step=1,
+                                                      key="answer_" + subject)
+    if any(v is not None and not 0 <= v <= 100 for v in scores.values()):
+        st.error("Баллы ЕГЭ должны быть от 0 до 100.")
+        st.button("← Назад", on_click=go, args=(2,))
+        st.stop()
+    state.scores = scores
+    navigation(len(chosen) >= 3 and None not in scores.values())
+
+scores = state.scores
+if page == 4:
+    step(4, "Где и как хочешь учиться?")
+    city = st.radio("Город", ["Любой"] + list(data["Город"].dropna().unique()),
+                    horizontal=True, key="answer_city")
+    categories = st.multiselect("Направления", list(data["Категория"].dropna().unique()),
+                                 placeholder="Все направления", key="answer_categories")
+    mode = st.radio("Как планируешь учиться?", ["бюджет", "платное", "оба варианта"],
+                    horizontal=True, key="answer_mode")
+    limit = None
+    if mode != "бюджет":
+        limit = st.number_input("Какой у тебя лимит на год обучения?", min_value=0,
+                                value=None, step=1000, placeholder="Без ограничения, ₽",
+                                key="answer_limit")
+    if state.get("failed"):
+        state.query = None
+    subset = data
+    if city != "Любой":
+        subset = subset[subset["Город"] == city]
+    if categories:
+        subset = subset[subset["Категория"].isin(categories)]
+    result = filter_programs(subset, scores, mode, limit)[0] if not subset.empty else subset
+    if result.empty:
+        st.info("Подходящих программ нет. Попробуй другой город, направление или условия оплаты. Предметы можно изменить на шаге 3.")
+    else:
+        state.selection = (result, mode)
+        state.pool = subset
+        state.cap = limit
+    navigation(not result.empty)
+
+result, mode = state.selection
+if page == 5:
+    # Повторно запускаем модель только при изменении запроса или отбора.
+    query = (state.profile, tuple(result.index))
+    if state.get("query") != query:
+        state.similarity = {}
+        state.failed = False
+        state.query = query
+        if state.profile:
+            try:
+                with st.spinner("Сравниваем интересы с программами…"):
+                    state.similarity = analyze(state.profile, data.loc[result.index, DESCRIPTION])
+            except Exception:
+                state.failed = True
+
+
+# Считаем показатели как прежде, без вывода промежуточных таблиц.
+metrics = calculate(data.loc[result.index], scores)
+criteria = {}
+if metrics["Позиция C"].notna().any():
+    criteria["C"] = "Хочу иметь запас баллов ЕГЭ"
+if mode != "платное":
+    criteria["B"] = "Мне важно, чтобы было больше бюджетных мест"
+if mode != "бюджет":
+    metrics["Цена P"] = 100 - normalize(result[PRICE])
+    if metrics["Цена P"].notna().any():
+        criteria["P"] = "Хочу меньше платить за обучение"
+if state.similarity:
+    metrics["Сходство A"] = metrics.index.map(state.similarity)
+    criteria["A"] = "Хочу изучать то, что мне интересно"
+
+if page == 5:
+    step(5, "Что для тебя важно?")
+    if state.failed:
+        st.warning("Не удалось сравнить интересы. Можно продолжить без них или вернуться и попробовать снова.")
+    st.caption("1 — почти не важно, 5 — очень важно")
+    priorities = {}
+    for code, label in criteria.items():
+        priorities[code] = st.radio(label, [1, 2, 3, 4, 5], index=None,
+                                     horizontal=True, key="answer_weight_" + code)
+        if code == "C":
+            st.caption("Запас — насколько твои баллы выше проходного балла из базы. Например, 258 против 231 дают запас в 27 баллов.")
+    state.priorities = priorities
+    navigation(None not in priorities.values(), "Показать подборку →")
+
+weights = state.priorities
+ranking = rank_programs(metrics, weights.get("C"), weights.get("B"), weights.get("A"), weights.get("P"))
+from explore import portrait, explain, compare, experiment
+st.title("Твоя подборка")
+portrait(state.profile, weights, metrics, data)
+st.caption("Оценка из 100 показывает, насколько программа отвечает твоим приоритетам. Она не гарантирует поступление.")
+
+
+def show_cards(rows, offset):
+    columns = st.columns(len(rows))
+    for pos, (idx, row) in enumerate(rows.iterrows()):
+        place = offset + pos + 1
+        with columns[pos].container(border=True, key=f"pick{place}"):
+            card_title(place, result.at[idx, PROGRAM])
+            st.caption(result.at[idx, "Вуз"])
+            rating = row["Рейтинг"]
+            st.metric("По твоим приоритетам", "Нет данных" if pd.isna(rating) else f"{rating:.2f}")
+            basis = "бюджет" if mode == "бюджет" else result.at[idx, "Доступная основа"]
+            if "бюджет" in basis:
+                st.write(f"Бюджетных мест · {metrics.at[idx, 'Бюджетных мест']:.0f}")
+            if "платное" in basis:
+                price = result.at[idx, PRICE]
+                cost = "цена не указана" if pd.isna(price) else f"{price:,.0f} ₽ в год".replace(",", " ")
+                st.write("Платное · " + cost)
+            reserve = metrics.at[idx, "Запас"]
+            if pd.notna(reserve):
+                year = metrics.at[idx, "Год"]
+                if reserve == 0:
+                    st.write(f"ЕГЭ на уровне ориентира {year:.0f} года")
+                else:
+                    direction = "выше" if reserve > 0 else "ниже"
+                    st.write(f"ЕГЭ {direction} ориентира {year:.0f} года на {abs(reserve):.0f} б.")
+            explain(idx, data, metrics, weights)
+            if any(pd.isna(row["Вес " + k]) for k in weights):
+                st.caption("Оценка по доступным данным")
+
+
+show_cards(ranking.head(3), 0)
+try:
+    from route_pdf import make_route
+    document = make_route(result, metrics, ranking, scores, mode, weights, state.profile)
+    st.download_button("Скачать мой маршрут · PDF", document, "Orbita.pdf",
+                       mime="application/pdf", on_click="ignore")
+except (ImportError, OSError):
+    st.caption("PDF недоступен. Проверь установку ReportLab и системных шрифтов.")
+st.button("← Изменить приоритеты", on_click=go, args=(5,), type="tertiary")
+if len(ranking) > 3:
+    with st.expander(f"Другие варианты ({len(ranking)-3})"):
+        for start in range(3, len(ranking), 3):
+            show_cards(ranking.iloc[start:start+3], start)
+
+
+experiment(state.pool, result, metrics, scores, subjects, mode, state.cap)
+compare(data, result, metrics, ranking, mode)

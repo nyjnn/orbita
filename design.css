@@ -1,0 +1,61 @@
+/* Общее оформление и адаптация под узкое окно */
+.stApp{background:radial-gradient(ellipse at 75% 0%,#211b40,transparent 620px),#0d0e19;color:#f4f4ff}
+header[data-testid=stHeader]{background:transparent;height:2rem}
+.stMainBlockContainer{max-width:1260px;padding:2.6rem 4% 5rem}
+.brand{display:flex;align-items:center;justify-content:space-between;color:#bbbed6;font-size:14px;margin-bottom:8px}
+.brand b{font-size:21px;color:white;letter-spacing:-.6px}
+.brand i{color:#81f1dc;font-style:normal;margin-right:8px}
+.sky{position:relative;overflow:hidden;padding:38px 42px;border-radius:26px;background:radial-gradient(ellipse at 82% 120%,#7050bf,transparent 56%),linear-gradient(115deg,#231e46,#352772 72%,#292152);border:1px solid #55468b;margin-bottom:12px}
+.sky h1{position:relative;font-size:clamp(36px,4.6vw,64px);line-height:1.04;letter-spacing:-.045em;padding:0;color:#fff;z-index:1}
+.sky em{color:#93f1db;font-style:normal}
+.sky p{font-size:17px;color:#dedbf9;max-width:52%;margin:20px 0 0;position:relative}
+.sky svg{position:absolute;height:114%;width:48%;right:0;top:-7%}
+.step{font-weight:700;font-size:26px;letter-spacing:-.6px;display:flex;gap:14px;align-items:center;margin:15px 0 4px}
+.step span{color:#a99bff;font-size:16px;letter-spacing:1px;border-bottom:2px solid #a99bff}
+[data-testid=stCaptionContainer] p{color:#b4b8d0;font-size:15px}
+div[role=radiogroup]{gap:7px;flex-wrap:wrap}
+div[role=radiogroup] label{border:1px solid #3b3e58;background:#191b2c;padding:8px 13px;border-radius:12px;margin:0!important;cursor:pointer}
+div[role=radiogroup] label:hover{border-color:#b9a8ff}
+div[role=radiogroup] label:has(input:checked){background:#423674;border-color:#b7a3ff;color:white}
+div[role=radiogroup] label:focus-within{outline:2px solid #8ce8de}
+div[role=radiogroup] label>div:first-child{position:absolute;opacity:0}
+div[role=radiogroup] label>div:last-child{padding:0!important}
+div[role=radiogroup] label p{font-weight:600}
+.stButton button{background:#a99bff;color:#17132d;border:none;border-radius:12px;font-weight:bold;padding:10px 24px}
+.stButton button:hover{background:#ccbeff;color:#17132d}
+.stButton button:disabled{background:#2a2a41;color:#aaa9c3}
+[data-baseweb=tag]{background:#473982!important;color:white!important}
+[data-testid=stExpander] details{border-radius:14px;border-color:#363952}
+div[class*="st-key-pick"]{background:#181b2d;border:1px solid #393d57!important;border-radius:20px!important;padding:21px!important}
+div.st-key-pick1{background:linear-gradient(160deg,#173b3e,#151d2b 55%);border-color:#488f85!important}
+.rank{color:#bfafff;font-weight:700;letter-spacing:2px;font-size:13px}
+.st-key-pick1 .rank,.st-key-pick1 [data-testid=stMetricValue]{color:#87eed5}
+.program{font-size:21px;font-weight:700;line-height:1.22;letter-spacing:-.4px;margin:10px 0 0;min-height:78px}
+[data-testid=stMetricValue]{color:#c6bbff;font-weight:700}
+.part{margin-top:5px;font-size:14px;color:#d0d2e9}
+.part b{float:right;color:#fff}
+.track{height:5px;border-radius:5px;background:#35374c;margin:8px 0}
+.track div{height:100%;border-radius:5px;background:#ad99ff}
+.st-key-pick1 .track div{background:#82e7cc}
+@media(max-width:760px){.sky{padding:25px 20px}.sky svg{width:45%;opacity:.48;right:-12%}.sky p{max-width:95%;font-size:15px}.brand{font-size:12px}.brand b{font-size:17px}.step{font-size:22px}.program{min-height:0}.stMainBlockContainer{padding-top:3rem}}
+.sky:before{content:"";position:absolute;inset:-6% 0 -6% 52%;background-position:center;background-size:contain;background-repeat:no-repeat}.sky p{position:relative} @media(max-width:760px){.sky:before{inset:1% 0 23% 51%}} @media(max-width:520px){.sky:before{opacity:.42;left:62%}} [data-testid=stAppDeployButton]{display:none}
+
+
+[data-testid=stCheckbox] label,[data-testid=stRadio] [role=radiogroup] label {
+ background:linear-gradient(115deg,#212438,#191a2d);border:1px solid #41435f;
+ border-radius:16px;padding:14px 20px;transition:background .18s,border-color .18s,transform .18s;cursor:pointer}
+[data-testid=stCheckbox] label{width:100%;min-height:76px;gap:12px}
+[data-testid=stCheckbox] label p{font-size:17px}
+[data-testid=stCheckbox] label:hover,[data-testid=stRadio] [role=radiogroup] label:hover{
+ border-color:#baa6ff;transform:translateY(-2px)}
+[data-testid=stCheckbox] label:has(input:checked),[data-testid=stRadio] [role=radiogroup] label:has(input:checked){
+ background:linear-gradient(110deg,#283f4d,#20283e);border-color:#86ead3;box-shadow:inset 4px 0 #86ead3}
+[data-testid=stRadio] [role=radiogroup] label{padding:10px 15px;margin:0}
+[data-testid=stRadio] [role=radiogroup]{gap:9px}
+[data-testid=stButton] button[kind=primary]{width:100%;min-height:50px;border-radius:16px}
+@media(max-width:600px){[data-testid=stRadio] [role=radiogroup] label{padding:8px 5px}
+[data-testid=stCheckbox] label{min-height:58px;padding:10px}}
+
+.st-key-portrait{background:radial-gradient(ellipse at 98% 0%,#443573,transparent 58%),linear-gradient(120deg,#19343d,#191a32);padding:22px 26px;border:1px solid #495675;border-radius:22px;gap:8px}
+.st-key-portrait [data-testid=stCaptionContainer] p{letter-spacing:1.6px;color:#99eed7}
+.st-key-portrait [data-testid=stText]{white-space:pre-wrap;overflow-wrap:anywhere;font-family:inherit;color:#ddd9ee}
